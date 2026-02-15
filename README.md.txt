@@ -11,7 +11,7 @@ It allows users to ingest documentation (Paste or URL), index it into a vector d
 
 ## 🚀 Live Demo
 
-👉 [Live App URL Here]
+🔗 https://docsearch-ai.lovable.app
 
 ---
 
