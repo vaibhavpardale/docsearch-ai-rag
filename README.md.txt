@@ -1,193 +1,308 @@
-# 📘 README.md
 
-```markdown
-# DocSearch AI — Retrieval-Augmented Documentation Assistant
+# 📘 DocSearch AI — Grounded Documentation Q&A System (RAG)
 
-DocSearch AI is a production-ready Retrieval-Augmented Generation (RAG) system built using Supabase (PostgreSQL + pgvector) and OpenAI.
+DocSearch AI is a **production-oriented Retrieval-Augmented Generation (RAG) system** designed to enable **hallucination-resistant question answering over unstructured documentation**.
 
-It allows users to ingest documentation (Paste or URL), index it into a vector database, and ask natural language questions grounded strictly in the indexed content.
+The system ingests raw content (text or URLs), transforms it into vector embeddings, and retrieves semantically relevant context to generate **strictly grounded, source-cited responses** using LLMs.
 
 ---
 
-## 🚀 Live Demo
+# 🚀 Live Demo
 
-🔗 https://docsearch-ai.lovable.app
-
----
-
-## 🎯 Problem Statement
-
-LLMs are powerful, but they hallucinate when answering domain-specific questions without grounded context.
-
-DocSearch AI solves this by:
-
-- Converting documentation into embeddings
-- Storing them in pgvector
-- Performing semantic retrieval
-- Generating answers strictly from retrieved context
+🔗 [https://docsearch-ai.lovable.app](https://docsearch-ai.lovable.app)
 
 ---
 
-## 🏗️ Architecture Overview
+# 🎯 Problem Statement
 
-User  
-↓  
-Lovable Frontend  
-↓  
-Supabase Edge Function (`ask`)  
-↓  
-OpenAI Embedding API  
-↓  
-pgvector Similarity Search (`match_chunks`)  
-↓  
-Context Assembly  
-↓  
-GPT (Grounded Prompt)  
-↓  
-Answer + Source Citation  
+Large Language Models (LLMs) are powerful but inherently **non-deterministic and prone to hallucination**, especially when queried on domain-specific or proprietary knowledge.
 
----
+This creates a critical limitation for real-world applications:
 
-## 🧠 Core Features
+* Lack of factual grounding
+* Unreliable responses
+* No traceability to source data
 
-### ✅ Multi-Source Ingestion
-- Paste text
-- URL ingestion (HTML cleaned and processed)
+### Objective
 
-### ✅ Proper Chunking Strategy
-- 700 character chunks
-- 150 character overlap
-- Multi-vector storage per document
+Design a system that:
 
-### ✅ Vector Search (pgvector)
-- Similarity threshold tuning
-- Configurable match count
-- Top-K retrieval
-
-### ✅ Grounded LLM Responses
-- Strict system prompt
-- Extracts from bullet lists
-- Refuses out-of-scope questions
-- Cites sources
-
-### ✅ Document Lifecycle Management
-- Indexed sources table
-- Delete document
-- Automatic vector cleanup
+* Grounds responses strictly in provided documentation
+* Minimizes hallucinations
+* Provides traceable, source-backed answers
+* Maintains simplicity and deployability
 
 ---
 
-## 🛠️ Tech Stack
+# 🏗️ System Architecture
 
-- Supabase Edge Functions
-- PostgreSQL
-- pgvector extension
-- OpenAI Embeddings (`text-embedding-3-small`)
-- GPT (`gpt-4o-mini`)
-- Lovable frontend
+## End-to-End Flow
 
----
-
-## 🔐 Security Model
-
-- Service Role Key used only in Edge Functions
-- Anon Key used in frontend
-- Row Level Security configured for read access
-- No API keys exposed in client code
-
----
-
-## 📊 Retrieval Configuration
-
-| Parameter | Value |
-|-----------|--------|
-| Chunk Size | 700 chars |
-| Overlap | 150 chars |
-| match_threshold | 0.35 |
-| match_count | 8 |
-| Temperature | 0.2 |
-
-These values were tuned to balance precision and recall.
-
----
-
-## 🧪 Example Queries
-
-**In-Scope**
-- What are the simulation limits?
-- What authentication methods are supported?
-- What compliance certifications exist?
-
-**Out-of-Scope**
-- What is the GDP of India?
-
-System correctly refuses out-of-scope queries.
-
----
-
-## 📂 Project Structure
-
-```
-
-supabase/
-functions/
-ingest/
-retrieve/
-ask/
-delete-document/
-
+```text
+User Query
+↓
+Frontend (Lovable)
+↓
+Supabase Edge Function (ask)
+↓
+Query Embedding (OpenAI)
+↓
+Vector Similarity Search (pgvector RPC)
+↓
+Top-K Context Retrieval
+↓
+Context Assembly (Source-tagged)
+↓
+LLM (Strict Grounded Prompt)
+↓
+Answer + Source Attribution
 ```
 
 ---
 
-## ⚙️ Setup Instructions
+## Core Components
 
-1. Create a Supabase project
-2. Enable pgvector extension
-3. Create `documents` and `chunks` tables
-4. Create `match_chunks` RPC function
-5. Add environment variables:
-   - SUPABASE_URL
-   - SUPABASE_SERVICE_ROLE_KEY
-   - OPENAI_API_KEY
-6. Deploy edge functions:
-```
+### 1. Ingestion Pipeline (`ingest`)
 
-supabase functions deploy ingest
-supabase functions deploy retrieve
-supabase functions deploy ask
-supabase functions deploy delete-document
+* Accepts:
 
-```
+  * Raw text input
+  * External URLs (HTML)
+* Performs:
+
+  * SSRF-safe URL validation
+  * Content extraction
+  * Chunking
+  * Embedding generation
+  * Storage in vector-enabled database
 
 ---
 
-## 📈 Lessons Learned
+### 2. Retrieval Layer (`retrieve`)
 
-- Chunking strategy significantly impacts retrieval quality
-- Threshold tuning affects recall vs precision tradeoff
-- Prompt strictness can cause false refusals
-- RLS behavior differs between anon and service role keys
-- CORS handling is essential for Edge Functions
+* Generates query embeddings
+* Executes similarity search via `match_chunks` RPC
+* Applies:
 
----
-
-## 🔮 Future Improvements
-
-- Heading-aware chunking
-- Query logging and analytics
-- Reranking layer
-- Multi-user authentication
-- Improved HTML content extraction
+  * Threshold filtering
+  * Top-K selection
 
 ---
 
-## 📌 Author
+### 3. Generation Layer (`ask`)
 
-Built as an AI engineering capstone project demonstrating full-stack RAG system implementation.
+* Assembles retrieved chunks into structured context
+* Enforces strict prompt constraints:
+
+  * No external knowledge usage
+  * Deterministic fallback for missing information
+* Produces:
+
+  * Answer
+  * Deduplicated source references
 
 ---
 
-## 📜 License
+# 🧠 Key Design Decisions
+
+## 1. Vector Storage: **Supabase (PostgreSQL + pgvector)**
+
+**Rationale:**
+
+* SQL-native querying and joins
+* Lower operational overhead vs managed vector DBs
+* Unified storage (documents + embeddings)
+
+**Tradeoff:**
+
+* Limited scalability vs specialized vector databases (e.g., Pinecone)
+
+---
+
+## 2. Embedding Model: **OpenAI `text-embedding-3-small`**
+
+**Rationale:**
+
+* Cost-efficient and low-latency
+* Sufficient semantic performance for documentation search
+
+**Tradeoff:**
+
+* Lower representational power vs larger embedding models
+
+---
+
+## 3. Retrieval Configuration
+
+| Parameter       | Value          | Purpose                         |
+| --------------- | -------------- | ------------------------------- |
+| Chunk Size      | ~800 chars     | Balance context vs granularity  |
+| Overlap         | None (initial) | Simplicity-first implementation |
+| match_threshold | 0.20           | Precision control               |
+| match_count     | 6–8            | Recall control                  |
+
+**Insight:**
+Retrieval quality is highly sensitive to:
+
+* Chunking strategy
+* Threshold tuning
+  …often more than LLM model choice in grounded systems.
+
+---
+
+## 4. Grounded Generation Strategy
+
+* Strict system prompt:
+
+  * “Answer ONLY using provided context”
+* Deterministic fallback:
+
+  * “I cannot find this information…”
+
+**Impact:**
+
+* Eliminates hallucinations
+* Ensures predictable system behavior
+* Improves trustworthiness for enterprise use cases
+
+---
+
+## 5. Security Model
+
+* Service role key restricted to backend (Edge Functions)
+* Anon key used in frontend
+* Row-Level Security (RLS) enforced
+* SSRF protection for URL ingestion
+
+---
+
+# ⚙️ Data Model
+
+## Tables
+
+### `documents`
+
+* `id`
+* `source_name`
+* `full_text`
+* `status`
+
+### `chunks`
+
+* `id`
+* `document_id`
+* `chunk_text`
+* `embedding` (pgvector)
+* `source_name`
+
+---
+
+## Retrieval Function
+
+### `match_chunks` (PostgreSQL RPC)
+
+* Input:
+
+  * Query embedding
+  * Threshold
+  * Match count
+* Output:
+
+  * Top-K semantically similar chunks
+
+---
+
+# 🧪 System Evaluation (Qualitative)
+
+## Retrieval Behavior
+
+| Scenario             | Outcome           |
+| -------------------- | ----------------- |
+| Well-defined queries | High accuracy     |
+| Sparse documentation | Partial retrieval |
+| Ambiguous queries    | Mixed relevance   |
+| Out-of-scope queries | Correct refusal   |
+
+---
+
+## Failure Modes
+
+### 1. Boundary Loss
+
+* Caused by lack of chunk overlap
+* Leads to incomplete answers
+
+### 2. Threshold Sensitivity
+
+* High threshold → misses relevant chunks
+* Low threshold → introduces noise
+
+### 3. Context Fragmentation
+
+* Independent chunks may lack full semantic continuity
+
+---
+
+# 📊 Example Queries
+
+### In-Scope
+
+* What authentication methods are supported?
+* What are the system limitations?
+* What compliance certifications exist?
+
+### Out-of-Scope
+
+* What is the GDP of India?
+
+**System Behavior:**
+Correctly refuses unsupported queries with deterministic fallback.
+
+---
+
+# ⚖️ Tradeoffs & Design Choices
+
+| Decision             | Benefit            | Tradeoff               |
+| -------------------- | ------------------ | ---------------------- |
+| Sequential embedding | Simplicity         | Slower ingestion       |
+| No reranking         | Lower complexity   | Reduced precision      |
+| No hybrid search     | Clean architecture | Misses keyword matches |
+| No chunk overlap     | Simpler logic      | Boundary loss          |
+
+---
+
+# 📈 Lessons Learned
+
+* Retrieval quality depends heavily on chunking strategy
+* Threshold tuning directly impacts precision-recall balance
+* Strict prompts reduce hallucinations but can increase false refusals
+* Backend-controlled orchestration improves system reliability
+* Security considerations (SSRF, key isolation) are critical even in prototypes
+
+---
+
+# 🔮 Future Improvements
+
+* Overlapping / heading-aware chunking
+* Reranking layer (cross-encoder)
+* Hybrid search (vector + keyword)
+* Query logging and analytics
+* Multi-tenant architecture
+
+---
+
+# 📌 Capstone Outcome
+
+This project demonstrates:
+
+* End-to-end RAG system design and implementation
+* Retrieval optimization via parameter tuning
+* Controlled hallucination through prompt constraints
+* Secure, serverless backend architecture
+* Practical tradeoff management in AI system design
+
+---
+
+# 📜 License
 
 MIT License
